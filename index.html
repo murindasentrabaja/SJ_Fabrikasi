@@ -54,7 +54,8 @@ aside .pan{display:flex;flex-direction:column;gap:9px;min-height:0;flex:1}aside 
 .doc{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
 .doc h1{font-size:28px;font-weight:800;line-height:1;color:var(--navy);white-space:nowrap}
 .doc .no{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--mut)}
-.doc .no input,.doc .no span{width:9ch;padding:0;border:0;background:none;font-size:18px;font-weight:800;color:#1a2332;text-align:right}
+.doc .no input:not([readonly]){border-bottom:1px dashed #9fb3cc!important;border-radius:0}
+.doc .no input,.doc .no span{width:14ch;padding:0;border:0;background:none;font-size:18px;font-weight:800;color:#1a2332;text-align:right}
 .copy{padding:3px 12px;border-radius:99px;background:var(--tint);color:var(--navy);font-size:10px}.copy:empty{display:none}
 .copy small{font-size:inherit;color:var(--mut);margin-right:8px}
 #st{margin-top:12px;padding:7px;border-radius:6px;background:#fdecec;color:#9b1c1c;font-size:11px;font-weight:800;text-align:center}#st:empty{display:none}
@@ -114,7 +115,7 @@ tr{break-inside:avoid}.np{display:none}
 .note{margin-top:auto;padding-top:14px}
 }
 </style></head><body>
-<header class="glass"><img class="lg" alt="PT Murinda Sentra Baja"><strong>Pusat Kendali Pengiriman<small>Surat Jalan Digital Fabrikasi</small></strong><span class="live">Sistem aktif</span><div class="bar"><button id="out">Keluar</button><button id="cancel" hidden>Batalkan dokumen</button><button id="man">+ Item khusus</button><button id="new">Dokumen baru</button><button id="draft">Simpan draf</button><button id="save">Terbitkan</button><button id="print">Cetak dokumen</button></div></header>
+<header class="glass"><img class="lg" alt="PT Murinda Sentra Baja"><strong>Pusat Kendali Pengiriman<small>Surat Jalan Digital Fabrikasi</small></strong><span class="live">Sistem aktif</span><div class="bar"><button id="out">Keluar</button><button id="cancel" hidden>Batalkan dokumen</button><button id="man">+ Item khusus</button><button id="new">Dokumen baru</button><button id="sync">Muat ulang</button><button id="draft">Simpan draf</button><button id="save">Terbitkan</button><button id="print">Cetak dokumen</button></div></header>
 <div id="app">
 <aside class="glass">
 <div class="tabs" role="tablist"><button id="t-q" class="on" role="tab" aria-selected="true">Antrean <em id="cnt"></em></button><button id="t-a" role="tab" aria-selected="false">Arsip SJ <em id="cnta"></em></button></div>
@@ -124,7 +125,7 @@ tr{break-inside:avoid}.np{display:none}
 <main>
 <div class="paper" id="paper">
 <div class="kop"><div><img class="lg" alt="PT Murinda Sentra Baja"><span id="addr"></span></div>
-<div class="doc"><h1>Surat Jalan</h1><label class="no">No.<input id="no" readonly></label><div class="copy"></div></div></div>
+<div class="doc"><h1>Surat Jalan</h1><label class="no">No.<input id="no" placeholder="isi nomor"></label><div class="copy"></div></div></div>
 <div id="st"></div><div id="hint" class="np"></div>
 <div class="info">
 <section><h2>Dikirim kepada</h2><label>Nama<input id="penerima" list="dt"></label><label>Alamat<input id="alamat"></label></section>
@@ -2482,7 +2483,7 @@ async function load(){
   cart.forEach((x,k)=>{if(x.man)return;x.ids=x.ids.filter(i=>free.has(i));x.q=Math.min(x.q,x.ids.length);if(!x.q)cart.delete(k)});
   arsip();
   $('dt').innerHTML=opt(data.master.tujuan);$('ds').innerHTML=opt(data.master.supir);
-  if(!saved)$('no').value=data.preview;
+  
   draw();list();
   if(data.peringatan)alert(data.peringatan);
 }
@@ -2502,7 +2503,7 @@ function draw(){
   $('st').textContent=h&&h.status==='BATAL'?'Dokumen dibatalkan':'';$('paper').classList.toggle('void',!!h&&h.status==='BATAL');
   $('oleh').textContent=h&&h.oleh||user?.nama||'';drawQR(h);
   $('hint').textContent=h&&h.status==='ARSIP'?'Dokumen arsip: sopir dan plat nomor belum tercatat. Boleh diisi dulu sebelum dicetak (hanya berlaku untuk cetakan ini).':'';
-  $('save').disabled=$('man').disabled=$('draft').disabled=!!saved;
+  $('save').disabled=$('man').disabled=$('draft').disabled=!!saved;$('no').readOnly=!!saved;
   $('cancel').hidden=!(user?.peran==='Admin'&&h&&h.status==='AKTIF');
   F.forEach(f=>$(f).readOnly=!!saved&&!(saved.header.status==='ARSIP'&&f!=='tgl'));
 }
@@ -2513,7 +2514,7 @@ function drawQR(h){
   const q=qrcode(0,'M');q.addData(URL_GAS+'?sj='+encodeURIComponent(h.no)+'&k='+h.qr);q.make();
   $('qr').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true});
 }
-function baru(){saved=null;cart.clear();rid=Date.now().toString(36)+Math.random().toString(36).slice(2);F.forEach(f=>$(f).value='');$('tgl').value=new Date().toLocaleDateString('en-CA');$('no').value=data.preview||'';draw();list();markArc()}
+function baru(){saved=null;cart.clear();rid=Date.now().toString(36)+Math.random().toString(36).slice(2);F.forEach(f=>$(f).value='');$('tgl').value=new Date().toLocaleDateString('en-CA');$('no').value='';draw();list();markArc()}
 async function openSJ(no){
   try{
     saved=await api({action:'detail',no});cart.clear();
@@ -2544,7 +2545,7 @@ function arsip(){
   const w=$('qa').value.toLowerCase().split(/\s+/).filter(Boolean);
   const rows=data.list.filter(r=>{const s=[r.no,r.tgl,tglID(r.tgl),clean(r.penerima||''),r.status,r.sopir,r.plat].join(' ').toLowerCase();return w.every(t=>s.includes(t))});
   $('cnta').textContent=data.list.length;
-  $('arc').innerHTML=(data.drafts||[]).filter(d=>w.every(t=>('draf '+d.head.penerima).toLowerCase().includes(t))).map(d=>`<div class="ar"><button class="op" data-draft="${esc(d.id)}"><b>${esc(d.head.penerima||'Tanpa tujuan')}<span class="bd old">DRAF</span></b><small>${d.items.length} baris · ${esc(d.oleh)}</small></button><button class="rp" data-drop="${esc(d.id)}">Hapus</button></div>`).join('')+rows.map((r,i)=>{
+  $('arc').innerHTML=(data.drafts||[]).filter(d=>w.every(t=>('draf '+d.head.penerima).toLowerCase().includes(t))).map(d=>`<div class="ar"><button class="op" data-draft="${esc(d.id)}"><b>${esc(d.head.penerima||'Tanpa tujuan')}<span class="bd old">DRAF</span></b><small>${d.no?esc(d.no)+' · ':''}${d.items.length} baris · ${esc(d.oleh)}</small></button><button class="rp" data-drop="${esc(d.id)}">Hapus</button></div>`).join('')+rows.map((r,i)=>{
     const sum=r.qty==null?'':`${r.jml?r.jml+' baris · ':''}${r.qty} pcs · ${kg(r.berat)} kg`;
     return `<div class="ar" data-no="${esc(r.no)}" style="--i:${Math.min(i,14)}"><button class="op" data-open="${esc(r.no)}"><b>${esc(r.no)}<span class="bd ${r.status==='BATAL'?'bad':r.status==='AKTIF'?'act':'old'}">${esc(r.status)}</span><time>${tglID(r.tgl)}</time></b><small>${esc(clean(r.penerima||'-'))}</small>${sum?`<small>${sum}</small>`:''}</button><button class="rp" data-print="${esc(r.no)}" title="Cetak ulang ${esc(r.no)}">${ICON}Cetak</button></div>`}).join('')
     ||`<p class="mut">${data.list.length?'Tidak ada dokumen yang cocok.':'Belum ada surat jalan.'}</p>`;
@@ -2575,7 +2576,7 @@ $('arc').onclick=async e=>{
 };
 function openDraft(id){
   const d=data.drafts.find(x=>x.id===id);if(!d)return;
-  baru();rid=id;$('q').value='';
+  baru();rid=id;$('q').value='';$('no').value=d.no||'';
   F.forEach(f=>{if(d.head[f])$(f).value=d.head[f]});
   let hilang=0;
   d.items.forEach(it=>{
@@ -2592,20 +2593,20 @@ $('draft').onclick=async()=>{
   if(!cart.size&&!$('penerima').value.trim())return alert('Draf masih kosong.');
   busy=true;
   try{
-    const draft={head:Object.fromEntries(F.map(f=>[f,$(f).value])),items:[...cart.values()].map(c=>c.man?c:{ids:c.ids.slice(0,c.q),ket:c.ket})};
+    const draft={no:$('no').value,head:Object.fromEntries(F.map(f=>[f,$(f).value])),items:[...cart.values()].map(c=>c.man?c:{ids:c.ids.slice(0,c.q),ket:c.ket})};
     await api({action:'draft',requestId:rid,draft});await load();alert('Draf tersimpan. Buka lagi lewat tab Arsip SJ.');
   }catch(e){alert('Draf gagal disimpan. '+e.message)}
   busy=false;
 };
 $('save').onclick=async()=>{
   if(busy||saved)return;
-  const kurang=[!$('tgl').value&&'tanggal',!$('penerima').value.trim()&&'nama tujuan',!$('alamat').value.trim()&&'alamat',!cart.size&&'unit barang'].filter(Boolean);
+  const kurang=[!$('no').value.trim()&&'nomor SJ',!$('tgl').value&&'tanggal',!$('penerima').value.trim()&&'nama tujuan',!$('alamat').value.trim()&&'alamat',!cart.size&&'unit barang'].filter(Boolean);
   if(kurang.length)return alert('Belum diisi: '+kurang.join(', ')+'.');
   busy=true;$('save').textContent='Menerbitkan…';
   try{
     const items=[...cart.values()].map(c=>c.man?{...c,ids:[]}:{ids:c.ids.slice(0,c.q),ket:c.ket});
     const head=Object.fromEntries(F.map(f=>[f==='tgl'?'tanggal':f,$(f).value]));
-    const j=await api({action:'save',requestId:rid,...head,items});
+    const j=await api({action:'save',requestId:rid,no:$('no').value.trim(),...head,items});
     if(j.status==='conflict'){await load();alert(j.message)}
     else{await openSJ(j.no);await load();j.status==='duplicate'?alert(j.message):done(j.no)}
   }catch(e){alert('Penerbitan gagal. '+e.message)}
@@ -2627,5 +2628,12 @@ function printDoc(){
 }
 $('print').onclick=printDoc;
 document.addEventListener('click',e=>{if(e.target.closest('.retry'))load().catch(x=>alert(x.message))});
+let last=0;
+async function segarkan(){
+  if(!token||busy||Date.now()-last<5000)return;last=Date.now();
+  try{await load();if(saved){const no=saved.header.no;data.list.some(r=>r.no===no)?await openSJ(no):baru()}}catch(e){alert(e.message)}
+}
+$('sync').onclick=segarkan;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)segarkan()});
 baru();token?load().catch(e=>alert(e.message)):showLogin();
 </script></body></html>
