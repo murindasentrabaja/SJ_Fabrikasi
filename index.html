@@ -114,11 +114,11 @@ tr{break-inside:avoid}.np{display:none}
 .note{margin-top:auto;padding-top:14px}
 }
 </style></head><body>
-<header class="glass"><img class="lg" alt="PT Murinda Sentra Baja"><strong>Pusat Kendali Pengiriman<small>Surat Jalan Digital Fabrikasi</small></strong><span class="live">Sistem aktif</span><div class="bar"><button id="out">Keluar</button><button id="cancel" hidden>Batalkan dokumen</button><button id="man">+ Item khusus</button><button id="new">Dokumen baru</button><button id="save">Terbitkan</button><button id="print">Cetak dokumen</button></div></header>
+<header class="glass"><img class="lg" alt="PT Murinda Sentra Baja"><strong>Pusat Kendali Pengiriman<small>Surat Jalan Digital Fabrikasi</small></strong><span class="live">Sistem aktif</span><div class="bar"><button id="out">Keluar</button><button id="cancel" hidden>Batalkan dokumen</button><button id="man">+ Item khusus</button><button id="new">Dokumen baru</button><button id="draft">Simpan draf</button><button id="save">Terbitkan</button><button id="print">Cetak dokumen</button></div></header>
 <div id="app">
 <aside class="glass">
 <div class="tabs" role="tablist"><button id="t-q" class="on" role="tab" aria-selected="true">Antrean <em id="cnt"></em></button><button id="t-a" role="tab" aria-selected="false">Arsip SJ <em id="cnta"></em></button></div>
-<section class="pan" id="pq"><input id="q" type="search" placeholder="Pencarian : headmark, part, ukuran"><button id="all">Muat semua hasil</button><div id="list">Menyinkronkan…</div></section>
+<section class="pan" id="pq"><input id="q" type="search" placeholder="Pencarian cerdas: headmark, part, ukuran"><button id="all">Muat semua hasil</button><div id="list">Menyinkronkan…</div></section>
 <section class="pan" id="pa" hidden><input id="qa" type="search" placeholder="Cari no. SJ, tanggal, tujuan, sopir"><div id="arc">Menyinkronkan…</div></section>
 </aside>
 <main>
@@ -2502,7 +2502,7 @@ function draw(){
   $('st').textContent=h&&h.status==='BATAL'?'Dokumen dibatalkan':'';$('paper').classList.toggle('void',!!h&&h.status==='BATAL');
   $('oleh').textContent=h&&h.oleh||user?.nama||'';drawQR(h);
   $('hint').textContent=h&&h.status==='ARSIP'?'Dokumen arsip: sopir dan plat nomor belum tercatat. Boleh diisi dulu sebelum dicetak (hanya berlaku untuk cetakan ini).':'';
-  $('save').disabled=$('man').disabled=!!saved;
+  $('save').disabled=$('man').disabled=$('draft').disabled=!!saved;
   $('cancel').hidden=!(user?.peran==='Admin'&&h&&h.status==='AKTIF');
   F.forEach(f=>$(f).readOnly=!!saved&&!(saved.header.status==='ARSIP'&&f!=='tgl'));
 }
@@ -2544,7 +2544,7 @@ function arsip(){
   const w=$('qa').value.toLowerCase().split(/\s+/).filter(Boolean);
   const rows=data.list.filter(r=>{const s=[r.no,r.tgl,tglID(r.tgl),clean(r.penerima||''),r.status,r.sopir,r.plat].join(' ').toLowerCase();return w.every(t=>s.includes(t))});
   $('cnta').textContent=data.list.length;
-  $('arc').innerHTML=rows.map((r,i)=>{
+  $('arc').innerHTML=(data.drafts||[]).filter(d=>w.every(t=>('draf '+d.head.penerima).toLowerCase().includes(t))).map(d=>`<div class="ar"><button class="op" data-draft="${esc(d.id)}"><b>${esc(d.head.penerima||'Tanpa tujuan')}<span class="bd old">DRAF</span></b><small>${d.items.length} baris · ${esc(d.oleh)}</small></button><button class="rp" data-drop="${esc(d.id)}">Hapus</button></div>`).join('')+rows.map((r,i)=>{
     const sum=r.qty==null?'':`${r.jml?r.jml+' baris · ':''}${r.qty} pcs · ${kg(r.berat)} kg`;
     return `<div class="ar" data-no="${esc(r.no)}" style="--i:${Math.min(i,14)}"><button class="op" data-open="${esc(r.no)}"><b>${esc(r.no)}<span class="bd ${r.status==='BATAL'?'bad':r.status==='AKTIF'?'act':'old'}">${esc(r.status)}</span><time>${tglID(r.tgl)}</time></b><small>${esc(clean(r.penerima||'-'))}</small>${sum?`<small>${sum}</small>`:''}</button><button class="rp" data-print="${esc(r.no)}" title="Cetak ulang ${esc(r.no)}">${ICON}Cetak</button></div>`}).join('')
     ||`<p class="mut">${data.list.length?'Tidak ada dokumen yang cocok.':'Belum ada surat jalan.'}</p>`;
@@ -2567,13 +2567,40 @@ async function reprint(no){await openSJ(no);if(saved&&saved.header.no===no)print
 $('t-q').onclick=()=>tab(false);$('t-a').onclick=()=>tab(true);
 $('qa').oninput=arsip;
 $('arc').onclick=async e=>{
-  const p=e.target.closest('[data-print]'),o=e.target.closest('[data-open]');
+  const p=e.target.closest('[data-print]'),o=e.target.closest('[data-open]'),d=e.target.closest('[data-draft]'),x=e.target.closest('[data-drop]');
+  if(d)return openDraft(d.dataset.draft);
+  if(x){if(confirm('Hapus draf ini?'))try{await api({action:'drop',requestId:x.dataset.drop});await load()}catch(err){alert(err.message)}return}
   if(p)return reprint(p.dataset.print);
   if(o){await openSJ(o.dataset.open);if(matchMedia('(max-width:900px)').matches)$('paper').scrollIntoView({behavior:'smooth'})}
 };
+function openDraft(id){
+  const d=data.drafts.find(x=>x.id===id);if(!d)return;
+  baru();rid=id;$('q').value='';
+  F.forEach(f=>{if(d.head[f])$(f).value=d.head[f]});
+  let hilang=0;
+  d.items.forEach(it=>{
+    if(it.man)return cart.set('m'+ ++n,{...it});
+    let ada=0;
+    found().forEach(g=>{const pick=g.ids.filter(i=>it.ids.includes(i));if(!pick.length)return;ada+=pick.length;cart.set(g.k,{...g,ids:[...pick,...g.ids.filter(i=>!pick.includes(i))],q:pick.length,ket:it.ket})});
+    hilang+=it.ids.length-ada;
+  });
+  draw();list();
+  if(hilang)alert(hilang+' unit pada draf sudah tidak tersedia.');
+}
+$('draft').onclick=async()=>{
+  if(busy||saved)return;
+  if(!cart.size&&!$('penerima').value.trim())return alert('Draf masih kosong.');
+  busy=true;
+  try{
+    const draft={head:Object.fromEntries(F.map(f=>[f,$(f).value])),items:[...cart.values()].map(c=>c.man?c:{ids:c.ids.slice(0,c.q),ket:c.ket})};
+    await api({action:'draft',requestId:rid,draft});await load();alert('Draf tersimpan. Buka lagi lewat tab Arsip SJ.');
+  }catch(e){alert('Draf gagal disimpan. '+e.message)}
+  busy=false;
+};
 $('save').onclick=async()=>{
   if(busy||saved)return;
-  if(!cart.size||F.some(f=>!$(f).value.trim()))return alert('Lengkapi data tujuan dan pilih unit.');
+  const kurang=[!$('tgl').value&&'tanggal',!$('penerima').value.trim()&&'nama tujuan',!$('alamat').value.trim()&&'alamat',!cart.size&&'unit barang'].filter(Boolean);
+  if(kurang.length)return alert('Belum diisi: '+kurang.join(', ')+'.');
   busy=true;$('save').textContent='Menerbitkan…';
   try{
     const items=[...cart.values()].map(c=>c.man?{...c,ids:[]}:{ids:c.ids.slice(0,c.q),ket:c.ket});
