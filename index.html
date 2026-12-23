@@ -2570,7 +2570,7 @@ function pulihkan(items){
   });
   return hilang;
 }
-function list(){$('cnt').textContent=data.stock.filter(s=>!s.sj).length+' pcs';$('list').innerHTML=found().map((x,i)=>`<button data-i="${i}" style="--i:${Math.min(i,14)}"><b>${esc(x.hm)} / ${esc(x.pt)}</b><small>${esc(x.sz)} × ${esc(x.ln)} mm${x.po?' | Order '+esc(x.po):''}</small><em>${x.ids.length} pcs</em></button>`).join('')||'Tidak ada unit yang cocok.'}
+function list(){$('cnt').textContent=data.stock.filter(s=>!s.sj).length+' pcs';$('list').innerHTML=found().map((x,i)=>`<button data-i="${i}" style="--i:${Math.min(i,14)}"><b>${esc(x.hm)} / ${esc(x.pt)}</b><small>${esc(x.sz)} × ${esc(x.ln)} mm${x.po?' | PO '+esc(x.po):''}</small><em>${x.ids.length} pcs</em></button>`).join('')||'Tidak ada unit yang cocok.'}
 function add(a){if(saved)baru();a.forEach(x=>cart.set(x.k,{...x,q:x.ids.length}));draw();list()}
 function draw(){
   const rows=saved?saved.items:[...cart.values()].map(c=>c.man?c:{...c,w:c.w*c.q}),h=saved&&saved.header;
