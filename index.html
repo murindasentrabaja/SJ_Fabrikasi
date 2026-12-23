@@ -2498,7 +2498,7 @@ function add(a){if(saved)baru();a.forEach(x=>cart.set(x.k,{...x,q:x.ids.length})
 function draw(){
   const rows=saved?saved.items:[...cart.values()].map(c=>c.man?c:{...c,w:c.w*c.q}),h=saved&&saved.header;
   $('tb').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td>${M.map(f=>{
-    const edit=!saved&&(r.man||f==='q'||f==='ket'),v=f==='w'&&!edit?kg(r.w):r[f];
+    const edit=!saved&&(r.man||f==='q'||f==='ket'||f==='po'),v=f==='w'&&!edit?kg(r.w):r[f];
     return `<td${f==='po'?' class="cpo"':''}>${edit?`<input${f==='po'?' maxlength="40" aria-label="Order Number"':''} data-i="${i}" data-f="${f}" value="${esc(v)}"${['ln','q','w'].includes(f)?' type="number" step="any"':''}>`:esc(v)}</td>`}).join('')}<td class="np">${saved?'':`<button data-del="${i}">×</button>`}</td></tr>`).join('');
   $('paper').classList.toggle('has-po',!saved||rows.some(r=>r.po));
   $('tq').textContent=rows.reduce((a,r)=>a+ +r.q,0);$('tw').textContent=kg(rows.reduce((a,r)=>a+ +r.w,0));
@@ -2535,7 +2535,7 @@ $('q').oninput=list;
 $('q').onkeydown=e=>{if(e.key==='Enter'){add(found().slice(0,1));$('q').select()}};
 $('all').onclick=()=>add(found());
 $('list').onclick=e=>{const b=e.target.closest('[data-i]');if(b)add([found()[b.dataset.i]])};
-$('tb').onchange=e=>{const{i,f}=e.target.dataset,c=[...cart.values()][i];let v=e.target.value;if(f==='q'){v=Math.max(1,Math.floor(v)||1);if(!c.man)v=Math.min(v,c.ids.length)}c[f]=v;draw()};
+$('tb').onchange=e=>{const{i,f}=e.target.dataset,c=[...cart.values()][i];let v=e.target.value;if(f==='q'){v=Math.max(1,Math.floor(v)||1);if(!c.man)v=Math.min(v,c.ids.length)}c[f]=v;if(f==='q'||f==='w')draw()};
 $('tb').onclick=e=>{const i=e.target.dataset.del;if(i!==undefined){cart.delete([...cart.keys()][i]);draw();list()}};
 $('man').onclick=()=>{cart.set('m'+ ++n,{man:true,ids:[],hm:'',pt:'',sz:'',ln:0,q:1,w:0,po:'',ket:''});draw()};
 [['penerima','tujuan','alamat'],['sopir','supir','plat']].forEach(([a,m,b])=>$(a).onchange=e=>{const t=data.master[m].find(t=>t[0]===e.target.value);if(t&&(!saved||saved.header.status==='ARSIP'))$(b).value=t[1]});
@@ -2584,7 +2584,7 @@ function openDraft(id){
   d.items.forEach(it=>{
     if(it.man)return cart.set('m'+ ++n,{...it});
     let ada=0;
-    found().forEach(g=>{const pick=g.ids.filter(i=>it.ids.includes(i));if(!pick.length)return;ada+=pick.length;cart.set(g.k,{...g,ids:[...pick,...g.ids.filter(i=>!pick.includes(i))],q:pick.length,ket:it.ket})});
+    found().forEach(g=>{const pick=g.ids.filter(i=>it.ids.includes(i));if(!pick.length)return;ada+=pick.length;cart.set(g.k,{...g,ids:[...pick,...g.ids.filter(i=>!pick.includes(i))],q:pick.length,ket:it.ket,po:it.po})});
     hilang+=it.ids.length-ada;
   });
   draw();list();
@@ -2595,7 +2595,7 @@ $('draft').onclick=async()=>{
   if(!cart.size&&!$('penerima').value.trim())return alert('Draf masih kosong.');
   busy=true;
   try{
-    const draft={no:$('no').value,head:Object.fromEntries(F.map(f=>[f,$(f).value])),items:[...cart.values()].map(c=>c.man?c:{ids:c.ids.slice(0,c.q),ket:c.ket})};
+    const draft={no:$('no').value,head:Object.fromEntries(F.map(f=>[f,$(f).value])),items:[...cart.values()].map(c=>c.man?c:{ids:c.ids.slice(0,c.q),ket:c.ket,po:c.po})};
     await api({action:'draft',requestId:rid,draft});await load();alert('Draf tersimpan. Buka lagi lewat tab Arsip SJ.');
   }catch(e){alert('Draf gagal disimpan. '+e.message)}
   busy=false;
@@ -2606,7 +2606,7 @@ $('save').onclick=async()=>{
   if(kurang.length)return alert('Belum diisi: '+kurang.join(', ')+'.');
   busy=true;$('save').textContent='Menerbitkan…';
   try{
-    const items=[...cart.values()].map(c=>c.man?{...c,ids:[]}:{ids:c.ids.slice(0,c.q),ket:c.ket});
+    const items=[...cart.values()].map(c=>c.man?{...c,ids:[]}:{ids:c.ids.slice(0,c.q),ket:c.ket,po:c.po});
     const head=Object.fromEntries(F.map(f=>[f==='tgl'?'tanggal':f,$(f).value]));
     const j=await api({action:'save',requestId:rid,no:$('no').value.trim(),...head,items});
     if(j.status==='conflict'){await load();alert(j.message)}
