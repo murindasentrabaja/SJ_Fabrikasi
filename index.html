@@ -132,7 +132,7 @@ tr{break-inside:avoid}.np{display:none}
 <section><h2>Dikirim kepada</h2><label>Nama<input id="penerima" list="dt"></label><label>Alamat<input id="alamat"></label></section>
 <section><h2>Pengiriman</h2><label>Tanggal<input id="tgl" type="date"></label><label>Sopir<input id="sopir" list="ds"></label><label>Plat nomor<input id="plat"></label></section>
 </div>
-<div class="tw"><table><thead><tr><th>No</th><th>Headmark</th><th>Part</th><th>Material Size</th><th>Length (mm)</th><th>Qty</th><th>Weight (kg)</th><th class="cpo">No. PO</th><th>Keterangan</th><th class="np"></th></tr></thead><tbody id="tb"></tbody><tfoot><tr><th colspan="5">TOTAL</th><th id="tq"></th><th id="tw"></th><th class="cpo"></th><th></th><th class="np"></th></tr></tfoot></table></div>
+<div class="tw"><table><thead><tr><th>No</th><th>Headmark</th><th>Part</th><th>Material Size</th><th>Length (mm)</th><th>Qty</th><th>Weight (kg)</th><th class="cpo">Order Number</th><th>Keterangan</th><th class="np"></th></tr></thead><tbody id="tb"></tbody><tfoot><tr><th colspan="5">TOTAL</th><th id="tq"></th><th id="tw"></th><th class="cpo"></th><th></th><th class="np"></th></tr></tfoot></table></div>
 <p class="note">Barang di atas diterima dalam keadaan baik dan jumlah yang sesuai.</p>
 <div class="sig"><div>Pengirim<b id="oleh"></b><small>Nama &amp; tanda tangan</small></div><div>Sopir<b class="ts"></b><small>Nama &amp; tanda tangan</small></div><div>Penerima<b ></b><small>Nama &amp; tanda tangan</small></div></div>
 <div class="foot"><div id="vbox" hidden><div id="qr"></div><p><strong>Validasi dokumen</strong>Pindai QR untuk memeriksa keaslian surat jalan ini.<span id="kode"></span></p></div><div class="meta"><span class="pt"></span></div></div>
@@ -2499,8 +2499,8 @@ function draw(){
   const rows=saved?saved.items:[...cart.values()].map(c=>c.man?c:{...c,w:c.w*c.q}),h=saved&&saved.header;
   $('tb').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td>${M.map(f=>{
     const edit=!saved&&(r.man||f==='q'||f==='ket'),v=f==='w'&&!edit?kg(r.w):r[f];
-    return `<td${f==='po'?' class="cpo"':''}>${edit?`<input${f==='po'?' maxlength="40" aria-label="No. PO"':''} data-i="${i}" data-f="${f}" value="${esc(v)}"${['ln','q','w'].includes(f)?' type="number" step="any"':''}>`:esc(v)}</td>`}).join('')}<td class="np">${saved?'':`<button data-del="${i}">×</button>`}</td></tr>`).join('');
-  $('paper').classList.toggle('has-po',rows.some(r=>saved?r.po:r.man));
+    return `<td${f==='po'?' class="cpo"':''}>${edit?`<input${f==='po'?' maxlength="40" aria-label="Order Number"':''} data-i="${i}" data-f="${f}" value="${esc(v)}"${['ln','q','w'].includes(f)?' type="number" step="any"':''}>`:esc(v)}</td>`}).join('')}<td class="np">${saved?'':`<button data-del="${i}">×</button>`}</td></tr>`).join('');
+  $('paper').classList.toggle('has-po',!saved||rows.some(r=>r.po));
   $('tq').textContent=rows.reduce((a,r)=>a+ +r.q,0);$('tw').textContent=kg(rows.reduce((a,r)=>a+ +r.w,0));
   $('st').textContent=h&&h.status==='BATAL'?'Dokumen dibatalkan':'';$('paper').classList.toggle('void',!!h&&h.status==='BATAL');
   $('oleh').textContent=h&&h.oleh||user?.nama||'';drawQR(h);
