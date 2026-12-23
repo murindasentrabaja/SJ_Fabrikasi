@@ -2482,23 +2482,44 @@ async function load(){
   $('addr').textContent=c.alamat;
   const free=new Set(data.stock.filter(s=>!s.sj).map(s=>s.id));
   cart.forEach((x,k)=>{if(x.man)return;x.ids=x.ids.filter(i=>free.has(i));x.q=Math.min(x.q,x.ids.length);if(!x.q)cart.delete(k)});
+  pulihkan(ringkas());
   arsip();
   $('dt').innerHTML=opt(data.master.tujuan);$('ds').innerHTML=opt(data.master.supir);
   
   draw();list();
   if(data.peringatan)alert(data.peringatan);
 }
-function found(){
-  const g={},w=$('q').value.toLowerCase().split(/\s+/);
-  data.stock.forEach(s=>{if(s.sj)return;const k=[s.hm,s.pt,s.sz,s.ln,s.w].join('|');(g[k]||(g[k]={...s,k,ids:[],ket:''})).ids.push(s.id)});
-  return Object.values(g).filter(x=>!cart.has(x.k)&&w.every(t=>x.k.toLowerCase().includes(t)));
+function kelompok(){
+  const g={};
+  data.stock.forEach(s=>{if(s.sj)return;const k=[s.hm,s.pt,s.sz,s.ln,s.w,s.po].join('|');(g[k]||(g[k]={...s,k,asal:s.po,ids:[],ket:''})).ids.push(s.id)});
+  return Object.values(g);
 }
-function list(){$('cnt').textContent=data.stock.filter(s=>!s.sj).length+' pcs';$('list').innerHTML=found().map((x,i)=>`<button data-i="${i}" style="--i:${Math.min(i,14)}"><b>${esc(x.hm)} / ${esc(x.pt)}</b><small>${esc(x.sz)} × ${esc(x.ln)} mm</small><em>${x.ids.length} pcs</em></button>`).join('')||'Tidak ada unit yang cocok.'}
+function found(){
+  const w=$('q').value.toLowerCase().split(/\s+/);
+  return kelompok().filter(x=>!cart.has(x.k)&&w.every(t=>x.k.toLowerCase().includes(t)));
+}
+function ringkas(){return [...cart.values()].map(c=>c.man?c:{ids:c.ids.slice(0,c.q),ket:c.ket,po:c.asal?'':c.po})}
+// susun ulang keranjang dari stok terbaru (dipakai saat muat ulang dan buka draf)
+function pulihkan(items){
+  const semua=kelompok();let hilang=0;cart.clear();
+  items.forEach(it=>{
+    if(it.man)return cart.set('m'+ ++n,{...it});
+    let ada=0;
+    semua.forEach(g=>{
+      const pick=g.ids.filter(i=>it.ids.includes(i));if(!pick.length)return;ada+=pick.length;
+      const lama=cart.get(g.k),p=lama?[...lama.ids.slice(0,lama.q),...pick]:pick;
+      cart.set(g.k,{...g,ids:[...p,...g.ids.filter(i=>!p.includes(i))],q:p.length,ket:lama?.ket||it.ket||'',po:g.po||lama?.po||it.po||''});
+    });
+    hilang+=it.ids.length-ada;
+  });
+  return hilang;
+}
+function list(){$('cnt').textContent=data.stock.filter(s=>!s.sj).length+' pcs';$('list').innerHTML=found().map((x,i)=>`<button data-i="${i}" style="--i:${Math.min(i,14)}"><b>${esc(x.hm)} / ${esc(x.pt)}</b><small>${esc(x.sz)} × ${esc(x.ln)} mm${x.po?' | Order '+esc(x.po):''}</small><em>${x.ids.length} pcs</em></button>`).join('')||'Tidak ada unit yang cocok.'}
 function add(a){if(saved)baru();a.forEach(x=>cart.set(x.k,{...x,q:x.ids.length}));draw();list()}
 function draw(){
   const rows=saved?saved.items:[...cart.values()].map(c=>c.man?c:{...c,w:c.w*c.q}),h=saved&&saved.header;
   $('tb').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td>${M.map(f=>{
-    const edit=!saved&&(r.man||f==='q'||f==='ket'||f==='po'),v=f==='w'&&!edit?kg(r.w):r[f];
+    const edit=!saved&&(r.man||f==='q'||f==='ket'||(f==='po'&&!r.asal)),v=f==='w'&&!edit?kg(r.w):r[f];
     return `<td${f==='po'?' class="cpo"':''}>${edit?`<input${f==='po'?' maxlength="40" aria-label="Order Number"':''} data-i="${i}" data-f="${f}" value="${esc(v)}"${['ln','q','w'].includes(f)?' type="number" step="any"':''}>`:esc(v)}</td>`}).join('')}<td class="np">${saved?'':`<button data-del="${i}">×</button>`}</td></tr>`).join('');
   $('paper').classList.toggle('has-po',!saved||rows.some(r=>r.po));
   $('tq').textContent=rows.reduce((a,r)=>a+ +r.q,0);$('tw').textContent=kg(rows.reduce((a,r)=>a+ +r.w,0));
@@ -2580,13 +2601,7 @@ function openDraft(id){
   const d=data.drafts.find(x=>x.id===id);if(!d)return;
   baru();rid=id;$('q').value='';$('no').value=d.no||'';
   F.forEach(f=>{if(d.head[f])$(f).value=d.head[f]});
-  let hilang=0;
-  d.items.forEach(it=>{
-    if(it.man)return cart.set('m'+ ++n,{...it});
-    let ada=0;
-    found().forEach(g=>{const pick=g.ids.filter(i=>it.ids.includes(i));if(!pick.length)return;ada+=pick.length;cart.set(g.k,{...g,ids:[...pick,...g.ids.filter(i=>!pick.includes(i))],q:pick.length,ket:it.ket,po:it.po})});
-    hilang+=it.ids.length-ada;
-  });
+  const hilang=pulihkan(d.items);
   draw();list();
   if(hilang)alert(hilang+' unit pada draf sudah tidak tersedia.');
 }
@@ -2595,7 +2610,7 @@ $('draft').onclick=async()=>{
   if(!cart.size&&!$('penerima').value.trim())return alert('Draf masih kosong.');
   busy=true;
   try{
-    const draft={no:$('no').value,head:Object.fromEntries(F.map(f=>[f,$(f).value])),items:[...cart.values()].map(c=>c.man?c:{ids:c.ids.slice(0,c.q),ket:c.ket,po:c.po})};
+    const draft={no:$('no').value,head:Object.fromEntries(F.map(f=>[f,$(f).value])),items:ringkas()};
     await api({action:'draft',requestId:rid,draft});await load();alert('Draf tersimpan. Buka lagi lewat tab Arsip SJ.');
   }catch(e){alert('Draf gagal disimpan. '+e.message)}
   busy=false;
