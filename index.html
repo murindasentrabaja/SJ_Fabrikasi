@@ -181,7 +181,7 @@ body:not([data-v=doc]) .bar{padding:0;border:0;background:none}body:not([data-v=
 <div class="doc"><h1>Surat Jalan</h1><label class="no">No.<input id="no" placeholder="isi nomor"></label><div class="copy"></div></div></div>
 <div id="st"></div><div id="hint" class="np"></div>
 <div class="info">
-<section><h2>Dikirim kepada</h2><label>Nama<input id="penerima" list="dt"></label><label>Alamat<input id="alamat"></label><label>Order Number<input id="po" maxlength="60"></label></section>
+<section><h2>Dikirim kepada</h2><label>Nama<input id="penerima" list="dt"></label><label>Alamat<input id="alamat"></label><label>No. PO<input id="po" maxlength="60"></label></section>
 <section><h2>Pengiriman</h2><label>Tanggal<input id="tgl" type="date"></label><label>Sopir<input id="sopir" list="ds"></label><label>Plat nomor<input id="plat"></label></section>
 </div>
 <div class="tw"><table><thead><tr><th>No</th><th>Headmark</th><th>Part</th><th>Material Size</th><th>Length (mm)</th><th>Qty</th><th>Weight (kg)</th><th>Keterangan</th><th class="np"></th></tr></thead><tbody id="tb"></tbody><tfoot><tr><th colspan="5">TOTAL</th><th id="tq"></th><th id="tw"></th><th></th><th class="np"></th></tr></tfoot></table></div>
@@ -2585,7 +2585,7 @@ function draw(){
   $('save').disabled=$('man').disabled=$('draft').disabled=!!saved;$('no').readOnly=!!saved;
   $('cancel').hidden=!(user?.peran==='Admin'&&h&&h.status==='AKTIF');
   F.forEach(f=>$(f).readOnly=!!saved&&!(saved.header.status==='ARSIP'&&f!=='tgl'));
-  if(!saved){ // Order Number header mengikuti List BU jika barangnya sudah punya nomor
+  if(!saved){ // No. PO header mengikuti List BU jika barangnya sudah punya nomor
     const po=$('po'),asal=[...new Set([...cart.values()].map(c=>c.asal).filter(Boolean))];
     if(asal.length){po.value=asal.join(', ');po.dataset.auto='1'}else if(po.dataset.auto){po.value='';delete po.dataset.auto}
     po.readOnly=!!asal.length;
